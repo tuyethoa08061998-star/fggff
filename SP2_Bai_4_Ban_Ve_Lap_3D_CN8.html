@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Bài 4 Bản Vẽ Lắp - Công Nghệ 8 (KNTT)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Tải Three.js & OrbitControls có tự động dự phòng nhiều CDN để tăng độ ổn định
+    (function loadThreeWithFallback() {
+      const threeUrls = [
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+        "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js",
+        "https://unpkg.com/three@0.128.0/build/three.min.js"
+      ];
+      const controlsUrls = [
+        "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js",
+        "https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/controls/OrbitControls.min.js"
+      ];
+
+      function loadScriptList(urls, index, onDone) {
+        if (index >= urls.length) {
+          onDone(false);
+          return;
+        }
+        const s = document.createElement("script");
+        s.src = urls[index];
+        s.async = false;
+        s.onload = () => onDone(true);
+        s.onerror = () => loadScriptList(urls, index + 1, onDone);
+        document.head.appendChild(s);
+      }
+
+      window.__threeReadyPromise = new Promise((resolve) => {
+        loadScriptList(threeUrls, 0, (okThree) => {
+          if (!okThree || typeof THREE === "undefined") {
+            resolve(false);
+            return;
+          }
+          loadScriptList(controlsUrls, 0, (okControls) => {
+            resolve(Boolean(okControls && typeof THREE.OrbitControls !== "undefined"));
+          });
+        });
+      });
+    })();
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; font-family: 'Be Vietnam Pro', sans-serif; }
+    body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f1f5f9; }
+    
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    .btn-active {
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+      color: #ffffff !important;
+      border-color: #0369a1 !important;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+    }
+
+    .btn-warn-active {
+      background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
+      color: #ffffff !important;
+      border-color: #b45309 !important;
+      box-shadow: 0 4px 12px rgba(217, 119, 6, 0.35);
+    }
+
+    .btn-emerald-active {
+      background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+      color: #ffffff !important;
+      border-color: #047857 !important;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
+    }
+
+    #canvas-container {
+      background: radial-gradient(circle at 45% 45%, #ffffff 0%, #e2e8f0 100%);
+    }
+  </style>
+</head>
+<body class="flex flex-col md:flex-row h-screen w-screen select-none">
+
+  <!-- LEFT 75%: 3D INTERACTIVE CANVAS -->
+  <div id="canvas-container" class="relative w-full md:w-3/4 h-3/5 md:h-full overflow-hidden">
+    
+    <!-- Top Floating Title Badge with Collapsible Toggle -->
+    <div id="title-card" class="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg rounded-2xl transition-all duration-300 max-w-lg">
+      <div class="flex items-center justify-between gap-3 px-4 py-2.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-600 animate-pulse shrink-0"></span>
+          <span id="compact-title" class="hidden font-extrabold text-sm text-slate-800 truncate">
+            Bài 4: Bản vẽ lắp
+          </span>
+          <span id="full-kicker" class="text-xs font-bold uppercase tracking-wider text-sky-700 truncate">
+            Công Nghệ 8 • Kết Nối Tri Thức
+          </span>
+        </div>
+
+        <button id="btn-toggle-title" title="Thu gọn / Mở rộng bảng tiêu đề"
+          class="flex items-center gap-1 bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-800 font-bold text-xs px-2.5 py-1 rounded-lg border border-slate-200 transition cursor-pointer shrink-0">
+          <svg id="icon-chevron" class="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+          </svg>
+          <span id="toggle-title-text">Thu gọn</span>
+        </button>
+      </div>
+
+      <div id="title-card-body" class="px-4 pb-3 pt-0.5 border-t border-slate-100">
+        <h1 class="text-lg md:text-xl font-extrabold text-slate-800 leading-tight">
+          BÀI 4: BẢN VẼ LẮP
+        </h1>
+        <p class="text-xs text-slate-600 mt-1 font-medium leading-snug">
+          Kéo chuột trái xoay 360° • Lăn chuột thu/phóng • Bấm vào chi tiết để xem Bảng kê
+        </p>
+      </div>
+    </div>
+
+    <!-- Top Right Fullscreen Button -->
+    <div class="absolute top-3 right-3 z-10 flex items-center gap-2">
+      <button id="btn-fullscreen" title="Phóng to toàn màn hình trình chiếu"
+        class="flex items-center gap-2 bg-white/95 hover:bg-sky-50 text-slate-800 font-bold text-xs md:text-sm px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200 transition active:scale-95 cursor-pointer">
+        <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+        </svg>
+        <span id="fs-text">Toàn màn hình</span>
+      </button>
+    </div>
+
+    <!-- Error Notice if offline / CDN blocked -->
+    <div id="status-msg" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-white/90 p-6 text-center">
+      <div class="max-w-md bg-rose-50 border-2 border-rose-300 rounded-2xl p-5 shadow-lg">
+        <h3 class="text-lg font-extrabold text-rose-700">Chưa kết nối được thư viện 3D</h3>
+        <p class="text-sm text-slate-700 mt-2">Vui lòng kiểm tra kết nối Internet rồi bấm tải lại trang (hoặc mở bằng Chrome/Safari) để tải thư viện đồ họa 3D.</p>
+      </div>
+    </div>
+
+    <!-- Raycasting Clicked Part Info Card -->
+    <div id="part-info-card" class="hidden absolute bottom-16 left-3 z-20 bg-white/95 backdrop-blur-md border-2 border-sky-500 shadow-2xl rounded-2xl p-4 w-80 transition-all">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span id="part-color-dot" class="w-4 h-4 rounded-full border border-slate-800 inline-block"></span>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-sky-700">Thông tin Bảng kê SGK</span>
+        </div>
+        <button id="btn-close-part" class="text-slate-400 hover:text-rose-600 font-extrabold text-base leading-none cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-1.5 text-xs md:text-sm text-slate-700">
+        <div class="flex justify-between"><span class="text-slate-500 font-medium">Số thứ tự (STT):</span> <span id="pi-stt" class="font-extrabold text-slate-900">1</span></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-medium">Tên gọi chi tiết:</span> <span id="pi-name" class="font-extrabold text-sky-800">Bản lề trái</span></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-medium">Số lượng:</span> <span id="pi-qty" class="font-bold text-slate-900">1</span></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-medium">Vật liệu:</span> <span id="pi-mat" class="font-bold text-slate-900">Thép</span></div>
+        <div class="pt-1 border-t border-slate-100 text-xs text-slate-600">
+          <span class="font-bold text-slate-800">Đặc điểm & Lắp ghép:</span> <span id="pi-desc"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Bảng kê & Trình tự đọc Bảng 4.1 SGK -->
+    <div id="bom-modal" class="hidden absolute inset-0 z-30 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[88%] overflow-y-auto p-5 md:p-6">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+          <div>
+            <span class="text-xs font-bold uppercase text-sky-700">SGK Công nghệ 8 • Kết nối tri thức (Trang 25–27)</span>
+            <h3 id="modal-title" class="text-lg md:text-xl font-extrabold text-slate-800">BẢNG KÊ & TRÌNH TỰ ĐỌC BẢN VẼ LẮP</h3>
+          </div>
+          <button id="btn-close-modal" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 font-extrabold cursor-pointer">✕</button>
+        </div>
+        <div id="modal-content" class="space-y-4 text-xs md:text-sm text-slate-700"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Status & Legend Bar -->
+    <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 bg-white/95 backdrop-blur-md border border-slate-200 shadow-md rounded-xl px-4 py-2 text-xs md:text-sm pointer-events-none">
+      <div id="step-status" class="font-bold text-slate-800 flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+        <span>Trạng thái: Đã lắp hoàn chỉnh (Click vào từng chi tiết để xem Bảng kê)</span>
+      </div>
+      <div id="product-badge" class="font-bold text-sky-700 bg-sky-100 px-3 py-1 rounded-lg">
+        Bộ bản lề (Hình 4.6 & 4.7)
+      </div>
+    </div>
+
+    <!-- Three.js Canvas Mount -->
+    <div id="webgl-mount" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+  </div>
+
+  <!-- RIGHT 25%: TEACHER CONTROL PANEL -->
+  <div class="w-full md:w-1/4 h-2/5 md:h-full bg-white border-t md:border-t-0 md:border-l border-slate-200 shadow-xl flex flex-col justify-between overflow-y-auto p-4 md:p-5 gap-3.5 z-20">
+    
+    <div class="space-y-4">
+      <!-- GROUP 1: CHỌN SẢN PHẨM BẢN VẼ LẮP -->
+      <section>
+        <div class="flex items-center gap-2 mb-2">
+          <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-amber-100 text-amber-700 font-extrabold text-sm">1</span>
+          <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide">Chọn sản phẩm bản vẽ lắp</h2>
+        </div>
+        <div class="grid grid-cols-1 gap-2">
+          <button data-prod="hinge" class="prod-btn btn-active text-left px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-sm text-slate-700 transition cursor-pointer">
+            Sản phẩm 1: Bộ bản lề (H.4.6 & H.4.7)
+            <span class="block text-xs font-normal opacity-85 mt-0.5">4 chi tiết • Tỉ lệ 1:2 • Trục lắp Ø10</span>
+          </button>
+          <button data-prod="bracket" class="prod-btn text-left px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-sm text-slate-700 transition cursor-pointer">
+            Sản phẩm 2: Bộ giá đỡ (H.4.8)
+            <span class="block text-xs font-normal opacity-85 mt-0.5">3 loại chi tiết (4 chiếc) • Trục Ø30 / Ø21</span>
+          </button>
+        </div>
+      </section>
+
+      <hr class="border-slate-200" />
+
+      <!-- GROUP 2: MÔ PHỎNG TRÌNH TỰ THÁO - LẮP -->
+      <section>
+        <div class="flex items-center gap-2 mb-2">
+          <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-rose-100 text-rose-700 font-extrabold text-sm">2</span>
+          <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide">Trình tự Tháo – Lắp (Bảng 4.1)</h2>
+        </div>
+
+        <div class="grid grid-cols-1 gap-1.5">
+          <button id="btn-assembled" class="seq-btn btn-emerald-active px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-emerald-50 font-bold text-xs md:text-sm text-slate-700 transition cursor-pointer text-left flex items-center justify-between">
+            <span>🔧 Trạng thái lắp hoàn chỉnh</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-black/10">Chuẩn</span>
+          </button>
+          <button id="btn-disassemble" class="seq-btn px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-amber-50 font-bold text-xs md:text-sm text-slate-700 transition cursor-pointer text-left flex items-center justify-between">
+            <span id="lbl-disassemble">⬆️ Mô phỏng trình tự THÁO (4-3-2-1)</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-800">Tháo</span>
+          </button>
+          <button id="btn-assemble" class="seq-btn px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-xs md:text-sm text-slate-700 transition cursor-pointer text-left flex items-center justify-between">
+            <span id="lbl-assemble">⬇️ Mô phỏng trình tự LẮP (1-2-3-4)</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-sky-100 text-sky-800">Lắp</span>
+          </button>
+        </div>
+
+        <!-- Speed Slider -->
+        <div class="mt-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+          <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+            <span>Tốc độ tháo / lắp:</span>
+            <span id="speed-val" class="text-sky-700">1.0x (Vừa)</span>
+          </div>
+          <input id="speed-slider" type="range" min="0.4" max="2.5" step="0.2" value="1.0"
+            class="w-full accent-sky-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg" />
+        </div>
+
+        <button id="btn-labels"
+          class="w-full mt-2 py-2 px-3 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-800 font-bold text-xs hover:bg-sky-100 transition cursor-pointer">
+          🏷️ Nhãn số thứ tự chi tiết (1, 2, 3, 4): BẬT
+        </button>
+      </section>
+
+      <hr class="border-slate-200" />
+
+      <!-- GROUP 3: GÓC NHÌN ĐỐI CHIẾU BẢN VẼ LẮP -->
+      <section>
+        <div class="flex items-center gap-2 mb-2">
+          <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-sky-100 text-sky-700 font-extrabold text-sm">3</span>
+          <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide">Góc nhìn đối chiếu bản vẽ</h2>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button data-view="iso" class="view-btn btn-active px-2.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-xs text-slate-700 transition cursor-pointer">
+            🎥 3D Trục đo
+          </button>
+          <button data-view="front" class="view-btn px-2.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-xs text-slate-700 transition cursor-pointer">
+            ⬅️ HC Đứng
+          </button>
+          <button data-view="top" class="view-btn px-2.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-xs text-slate-700 transition cursor-pointer">
+            ⬇️ HC Bằng
+          </button>
+          <button data-view="left" class="view-btn px-2.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-xs text-slate-700 transition cursor-pointer">
+            ➡️ HC Cạnh
+          </button>
+        </div>
+      </section>
+
+      <hr class="border-slate-200" />
+
+      <!-- GROUP 4: HIỂN THỊ HỖ TRỢ GIẢNG DẠY -->
+      <section>
+        <div class="flex items-center gap-2 mb-2">
+          <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 font-extrabold text-sm">4</span>
+          <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide">Hỗ trợ giảng dạy</h2>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-dims"
+            class="py-2 px-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-800 font-bold text-xs hover:bg-blue-100 transition cursor-pointer">
+            📏 Kích thước: BẬT
+          </button>
+          <button id="btn-xray"
+            class="py-2 px-2 rounded-xl border-2 border-slate-300 bg-slate-50 text-slate-700 font-bold text-xs hover:bg-purple-50 transition cursor-pointer">
+            👁️ Xuyên thấu: TẮT
+          </button>
+        </div>
+
+        <button id="btn-open-bom"
+          class="w-full mt-2 py-2.5 px-3 rounded-xl border-2 border-slate-800 bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs md:text-sm shadow transition cursor-pointer flex items-center justify-center gap-1.5">
+          <span>📋 Mở Bảng kê & Trình tự đọc (Bảng 4.1)</span>
+        </button>
+      </section>
+    </div>
+
+  </div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', async function () {
+      let isTitleCollapsed = false;
+      const titleCardBody = document.getElementById('title-card-body');
+      const compactTitle = document.getElementById('compact-title');
+      const fullKicker = document.getElementById('full-kicker');
+      const toggleTitleText = document.getElementById('toggle-title-text');
+      const iconChevron = document.getElementById('icon-chevron');
+      const btnToggleTitle = document.getElementById('btn-toggle-title');
+
+      function setTitleCollapsed(collapsed) {
+        isTitleCollapsed = collapsed;
+        if (isTitleCollapsed) {
+          titleCardBody.classList.add('hidden');
+          compactTitle.classList.remove('hidden');
+          fullKicker.classList.add('hidden');
+          toggleTitleText.textContent = 'Mở rộng';
+          iconChevron.style.transform = 'rotate(180deg)';
+        } else {
+          titleCardBody.classList.remove('hidden');
+          compactTitle.classList.add('hidden');
+          fullKicker.classList.remove('hidden');
+          toggleTitleText.textContent = 'Thu gọn';
+          iconChevron.style.transform = 'rotate(0deg)';
+        }
+      }
+      btnToggleTitle.addEventListener('click', () => setTitleCollapsed(!isTitleCollapsed));
+
+      const libReady = window.__threeReadyPromise
+        ? await window.__threeReadyPromise
+        : (typeof THREE !== 'undefined' && typeof THREE.OrbitControls !== 'undefined');
+      if (!libReady) {
+        document.getElementById('status-msg').classList.remove('hidden');
+        return;
+      }
+
+      // ==========================================
+      // 1. THREE.JS SCENE, CAMERA, RENDERER
+      // ==========================================
+      const mount = document.getElementById('webgl-mount');
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(36, Math.max(1, mount.clientWidth) / Math.max(1, mount.clientHeight), 1, 2000);
+      const defaultCamPos = new THREE.Vector3(-125, 95, 165);
+      const defaultTarget = new THREE.Vector3(0, 5, 0);
+      camera.position.copy(defaultCamPos);
+
+      let camAnimating = false;
+      const targetCamPos = new THREE.Vector3().copy(defaultCamPos);
+      const targetLookAt = new THREE.Vector3().copy(defaultTarget);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setSize(mount.clientWidth, mount.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      mount.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.target.copy(defaultTarget);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.minDistance = 60;
+      controls.maxDistance = 550;
+
+      controls.addEventListener('start', () => {
+        camAnimating = false;
+        if (!isTitleCollapsed) setTitleCollapsed(true);
+      });
+
+      // Studio Lighting
+      scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+      const dir1 = new THREE.DirectionalLight(0xffffff, 0.75);
+      dir1.position.set(-120, 220, 180);
+      scene.add(dir1);
+      const dir2 = new THREE.DirectionalLight(0xe0f2fe, 0.45);
+      dir2.position.set(160, -80, -140);
+      scene.add(dir2);
+
+      // Subtle reference floor grid
+      const floorGrid = new THREE.GridHelper(220, 22, 0x94a3b8, 0xcbd5e1);
+      floorGrid.position.y = -48;
+      floorGrid.material.transparent = true;
+      floorGrid.material.opacity = 0.28;
+      scene.add(floorGrid);
+
+      // ==========================================
+      // 2. HELPERS: CRISP EDGES, LABELS & TCVN DIMENSIONS
+      // ==========================================
+      const rootGroup = new THREE.Group();
+      scene.add(rootGroup);
+
+      const assemblyGroup = new THREE.Group();
+      rootGroup.add(assemblyGroup);
+
+      const labelsGroup = new THREE.Group();
+      rootGroup.add(labelsGroup);
+
+      const dimsGroup = new THREE.Group();
+      rootGroup.add(dimsGroup);
+
+      const edgeMat = new THREE.LineBasicMaterial({ color: 0x0f172a, linewidth: 2 });
+      const dimMat = new THREE.LineBasicMaterial({ color: 0xdc2626, linewidth: 1.8 });
+      const centerLineMat = new THREE.LineDashedMaterial({ color: 0xdc2626, dashSize: 4, gapSize: 2 });
+
+      function addEdges(mesh, threshold = 24) {
+        const edges = new THREE.EdgesGeometry(mesh.geometry, threshold);
+        const line = new THREE.LineSegments(edges, edgeMat);
+        mesh.add(line);
+      }
+
+      function makeBadgeTexture(text, bgColor = '#ffffff', borderColor = '#0f172a', textColor = '#0f172a', size = 42) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 160;
+        canvas.height = 160;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = bgColor;
+        ctx.beginPath();
+        ctx.arc(80, 80, 64, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = borderColor;
+        ctx.stroke();
+
+        ctx.fillStyle = textColor;
+        ctx.font = `800 ${size}px "Be Vietnam Pro", Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 80, 82);
+
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function makeDimTextTexture(text, colorHex = '#dc2626') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 96;
+        const ctx = canvas.getContext('2d');
+        ctx.font = 'italic bold 48px "Be Vietnam Pro", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+        ctx.strokeText(text, 128, 48);
+        ctx.fillStyle = colorHex;
+        ctx.fillText(text, 128, 48);
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function add3DDim(p1, p2, offsetVec, labelText, textNudge = new THREE.Vector3(0, 2.5, 0)) {
+        const d1 = p1.clone().add(offsetVec);
+        const d2 = p2.clone().add(offsetVec);
+        const extDir = offsetVec.clone().normalize();
+        const e1 = d1.clone().addScaledVector(extDir, 2.5);
+        const e2 = d2.clone().addScaledVector(extDir, 2.5);
+
+        const pts = [p1, e1, p2, e2, d1, d2];
+        dimsGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), dimMat));
+
+        const dir = new THREE.Vector3().subVectors(d2, d1).normalize();
+        const coneGeo = new THREE.ConeGeometry(0.85, 2.8, 10);
+        const coneMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+
+        const c1 = new THREE.Mesh(coneGeo, coneMat);
+        c1.position.copy(d1).addScaledVector(dir, 1.4);
+        c1.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().negate());
+        dimsGroup.add(c1);
+
+        const c2 = new THREE.Mesh(coneGeo, coneMat);
+        c2.position.copy(d2).addScaledVector(dir, -1.4);
+        c2.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        dimsGroup.add(c2);
+
+        const mid = new THREE.Vector3().addVectors(d1, d2).multiplyScalar(0.5).add(textNudge);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeDimTextTexture(labelText), depthTest: false }));
+        sp.scale.set(14, 5.2, 1);
+        sp.position.copy(mid);
+        dimsGroup.add(sp);
+      }
+
+      function createCalloutLabel(partGroup, localAnchor, leaderEndOffset, numStr, colorHex) {
+        const g = new THREE.Group();
+        const pStart = localAnchor.clone();
+        const pEnd = localAnchor.clone().add(leaderEndOffset);
+
+        const pts = [pStart, pEnd];
+        g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x0f172a, linewidth: 2 })));
+
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 12), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+        dot.position.copy(pStart);
+        g.add(dot);
+
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: makeBadgeTexture(numStr, colorHex, '#0f172a', '#0f172a', 68),
+          depthTest: false
+        }));
+        sp.scale.set(9.5, 9.5, 1);
+        sp.position.copy(pEnd);
+        g.add(sp);
+
+        partGroup.add(g);
+        calloutSprites.push(g);
+      }
+
+      function createHollowCylinderY(outerR, innerR, height, radialSegs = 48) {
+        const shape = new THREE.Shape();
+        shape.absarc(0, 0, outerR, 0, Math.PI * 2, false);
+        if (innerR > 0) {
+          const hole = new THREE.Path();
+          hole.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+          shape.holes.push(hole);
+        }
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: radialSegs });
+        geo.rotateX(-Math.PI / 2);
+        geo.translate(0, -height / 2, 0);
+        return geo;
+      }
+
+      function createPlateWithHoles(w, h, thickness, holeCoords, holeR) {
+        const shape = new THREE.Shape();
+        shape.moveTo(-w / 2, -h / 2);
+        shape.lineTo(w / 2, -h / 2);
+        shape.lineTo(w / 2, h / 2);
+        shape.lineTo(-w / 2, h / 2);
+        shape.closePath();
+
+        holeCoords.forEach(([hx, hy]) => {
+          const hole = new THREE.Path();
+          hole.absarc(hx, hy, holeR, 0, Math.PI * 2, true);
+          shape.holes.push(hole);
+        });
+
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 32 });
+        geo.translate(0, 0, -thickness / 2);
+        return geo;
+      }
+
+      // ==========================================
+      // 3. PRODUCT DATA & 3D BUILDERS
+      // ==========================================
+      let currentProduct = 'hinge';
+      let clickableMeshes = [];
+      let allMaterials = [];
+      let calloutSprites = [];
+      let partGroups = {};
+
+      const PRODUCT_METADATA = {
+        hinge: {
+          title: 'BẢNG KÊ & TRÌNH TỰ ĐỌC: BỘ BẢN LỀ (HÌNH 4.6 & BẢNG 4.1)',
+          parts: {
+            1: { stt: '1', name: 'Bản lề trái', qty: '1', mat: 'Thép', color: '#67e8f9', desc: 'Tấm cánh trái có 2 lỗ bắt vít Ø6 (khoảng cách tâm 38), gắn ống trụ bản lề ở nửa dưới (lỗ trục Ø10).' },
+            2: { stt: '2', name: 'Vòng đệm', qty: '1', mat: 'Thép', color: '#ef4444', desc: 'Hình vành khăn lỗ Ø10, nằm kẹp giữa hai ống trụ của Bản lề trái (1) và Bản lề phải (3) để giảm ma sát.' },
+            3: { stt: '3', name: 'Bản lề phải', qty: '1', mat: 'Thép', color: '#fda4af', desc: 'Tấm cánh phải có 2 lỗ bắt vít Ø6, gắn ống trụ bản lề ở nửa trên (lỗ trục Ø10).' },
+            4: { stt: '4', name: 'Chốt', qty: '1', mat: 'Thép', color: '#facc15', desc: 'Hình trụ đường kính Ø10 có mũ chỏm cầu ở đầu trên, xuyên dọc tâm kết nối các chi tiết (3), (2) và (1).' }
+          },
+          bomHtml: `
+            <table class="w-full border-collapse border border-slate-300 text-center">
+              <thead class="bg-sky-50 font-bold text-slate-800">
+                <tr><th class="border border-slate-300 p-2">STT</th><th class="border border-slate-300 p-2">Tên gọi</th><th class="border border-slate-300 p-2">Số lượng</th><th class="border border-slate-300 p-2">Vật liệu</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="border border-slate-300 p-1.5 font-bold">4</td><td class="border border-slate-300 p-1.5 text-left">Chốt</td><td class="border border-slate-300 p-1.5">1</td><td class="border border-slate-300 p-1.5">Thép</td></tr>
+                <tr><td class="border border-slate-300 p-1.5 font-bold">3</td><td class="border border-slate-300 p-1.5 text-left">Bản lề phải</td><td class="border border-slate-300 p-1.5">1</td><td class="border border-slate-300 p-1.5">Thép</td></tr>
+                <tr><td class="border border-slate-300 p-1.5 font-bold">2</td><td class="border border-slate-300 p-1.5 text-left">Vòng đệm</td><td class="border border-slate-300 p-1.5">1</td><td class="border border-slate-300 p-1.5">Thép</td></tr>
+                <tr><td class="border border-slate-300 p-1.5 font-bold">1</td><td class="border border-slate-300 p-1.5 text-left">Bản lề trái</td><td class="border border-slate-300 p-1.5">1</td><td class="border border-slate-300 p-1.5">Thép</td></tr>
+              </tbody>
+            </table>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
+              <p class="font-bold text-amber-900">Trình tự đọc bản vẽ lắp Bộ bản lề (Bảng 4.1 SGK):</p>
+              <p><strong>1. Khung tên:</strong> Tên gọi: Bộ bản lề • Tỉ lệ: 1:2.</p>
+              <p><strong>2. Kích thước:</strong> Chung: 100; 20; 68 • Lắp ráp giữa Chốt (4) với (1), (2), (3) đều là <strong>Ø10</strong> • Khoảng cách tâm lỗ: 60 và 38.</p>
+              <p><strong>3. Trình tự tháo:</strong> Chi tiết <strong>4 – 3 – 2 – 1</strong> (Rút chốt 4 lên -> Nhấc bản lề phải 3 -> Nhấc vòng đệm 2 -> Bản lề trái 1).</p>
+              <p><strong>4. Trình tự lắp:</strong> Chi tiết <strong>1 – 2 – 3 – 4</strong> (Đặt vòng đệm 2 lên bản lề trái 1 -> Hạ bản lề phải 3 -> Cắm chốt 4 xuyên qua).</p>
+            </div>
+          `
+        },
+        bracket: {
+          title: 'BẢNG KÊ & TRÌNH TỰ ĐỌC: BỘ GIÁ ĐỠ (HÌNH 4.8 SGK)',
+          parts: {
+            1: { stt: '1', name: 'Đế', qty: '1', mat: 'Thép', color: '#6ee7b7', desc: 'Tấm đế chữ nhật dài 360, rộng 40, có 4 lỗ bắt vít 4xØ6 (khoảng cách tâm 19) và rãnh lắp hai giá đỡ (tâm cách nhau 270).' },
+            2: { stt: '2', name: 'Giá đỡ', qty: '2', mat: 'Thép', color: '#fda4af', desc: 'Gồm 2 chiếc đối xứng (trái và phải), chân đế có bậc lắp vào Đế (1), đỉnh vát góc, thân khoan lỗ Ø21 để lắp Trục (3).' },
+            3: { stt: '3', name: 'Trục', qty: '1', mat: 'Thép', color: '#facc15', desc: 'Trục bậc tròn xoay: thân giữa đường kính Ø30 dài 81 nằm lọt giữa hai giá đỡ; hai đầu thu nhỏ Ø21 xuyên qua lỗ của Giá đỡ (2).' }
+          },
+          bomHtml: `
+            <table class="w-full border-collapse border border-slate-300 text-center">
+              <thead class="bg-sky-50 font-bold text-slate-800">
+                <tr><th class="border border-slate-300 p-2">STT</th><th class="border border-slate-300 p-2">Tên gọi</th><th class="border border-slate-300 p-2">Số lượng</th><th class="border border-slate-300 p-2">Vật liệu</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="border border-slate-300 p-1.5 font-bold">3</td><td class="border border-slate-300 p-1.5 text-left">Trục</td><td class="border border-slate-300 p-1.5">1</td><td class="border border-slate-300 p-1.5">Thép</td></tr>
+                <tr><td class="border border-slate-300 p-1.5 font-bold">2</td><td class="border border-slate-300 p-1.5 text-left">Giá đỡ</td><td class="border border-slate-300 p-1.5">2</td><td class="border border-slate-300 p-1.5">Thép</td></tr>
+                <tr><td class="border border-slate-300 p-1.5 font-bold">1</td><td class="border border-slate-300 p-1.5 text-left">Đế</td><td class="border border-slate-300 p-1.5">1</td><td class="border border-slate-300 p-1.5">Thép</td></tr>
+              </tbody>
+            </table>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
+              <p class="font-bold text-amber-900">Phân tích cấu tạo & Trình tự tháo lắp Bộ giá đỡ (Hình 4.8 SGK):</p>
+              <p><strong>1. Khung tên:</strong> Tên sản phẩm: Bộ giá đỡ • Tỉ lệ: 1:2 • Nơi thiết kế: Nhà máy cơ khí.</p>
+              <p><strong>2. Kích thước:</strong> Chung: 360 × 40 × 158 • Khoảng cách tâm 2 giá đỡ: 270 • Khoảng cách trong 2 giá đỡ: 81 • Trục Ø30 / Ø21.</p>
+              <p><strong>3. Trình tự tháo:</strong> Rút Trục (3) theo phương ngang ra khỏi lỗ hai giá đỡ -> Nhấc thẳng đứng hai Giá đỡ (2) tách khỏi Đế (1).</p>
+              <p><strong>4. Trình tự lắp:</strong> Lắp hai Giá đỡ (2) vào vị trí trên Đế (1) -> Luồn Trục (3) xuyên ngang qua hai Giá đỡ (2).</p>
+            </div>
+          `
+        }
+      };
+
+      function clearSceneGroups() {
+        [assemblyGroup, labelsGroup, dimsGroup].forEach(g => {
+          while (g.children.length > 0) g.remove(g.children[0]);
+        });
+        clickableMeshes = [];
+        allMaterials = [];
+        calloutSprites = [];
+        partGroups = {};
+      }
+
+      function makePartMaterial(hexColor) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: hexColor,
+          roughness: 0.35,
+          metalness: 0.12,
+          transparent: true,
+          opacity: 1.0,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+        allMaterials.push(mat);
+        return mat;
+      }
+
+      function buildHingeProduct() {
+        clearSceneGroups();
+        const sc = 0.85;
+        const totalW = 100 * sc;
+        const barrelR = 10 * sc;
+        const pinR = 5 * sc;
+        const leafH = 56 * sc;
+        const leafThick = 4.5 * sc;
+        const leafW = (totalW / 2) - barrelR * 0.4;
+        const holeOffsetX = 30 * sc;
+        const holeOffsetY = 19 * sc;
+        const screwR = 3 * sc;
+
+        const lowerBarrelH = 26 * sc;
+        const washerH = 3.5 * sc;
+        const upperBarrelH = leafH - lowerBarrelH - washerH;
+
+        const g1 = new THREE.Group();
+        const mat1 = makePartMaterial(0x67e8f9);
+        const wing1Geo = createPlateWithHoles(leafW, leafH, leafThick, [
+          [-holeOffsetX + (leafW / 2 + barrelR * 0.4), holeOffsetY],
+          [-holeOffsetX + (leafW / 2 + barrelR * 0.4), -holeOffsetY]
+        ], screwR);
+        const wing1Mesh = new THREE.Mesh(wing1Geo, mat1);
+        wing1Mesh.position.set(-(leafW / 2 + barrelR * 0.4), 0, 0);
+        wing1Mesh.userData.partId = 1;
+        addEdges(wing1Mesh);
+        g1.add(wing1Mesh);
+        clickableMeshes.push(wing1Mesh);
+
+        const barrel1Geo = createHollowCylinderY(barrelR, pinR, lowerBarrelH);
+        const barrel1Mesh = new THREE.Mesh(barrel1Geo, mat1);
+        barrel1Mesh.position.set(0, -leafH / 2 + lowerBarrelH / 2, 0);
+        barrel1Mesh.userData.partId = 1;
+        addEdges(barrel1Mesh, 30);
+        g1.add(barrel1Mesh);
+        clickableMeshes.push(barrel1Mesh);
+        assemblyGroup.add(g1);
+        partGroups.p1 = g1;
+
+        const g2 = new THREE.Group();
+        const mat2 = makePartMaterial(0xef4444);
+        const washerGeo = createHollowCylinderY(barrelR * 0.98, pinR, washerH);
+        const washerMesh = new THREE.Mesh(washerGeo, mat2);
+        const washerBaseY = -leafH / 2 + lowerBarrelH + washerH / 2;
+        washerMesh.position.set(0, washerBaseY, 0);
+        washerMesh.userData.partId = 2;
+        addEdges(washerMesh, 30);
+        g2.add(washerMesh);
+        clickableMeshes.push(washerMesh);
+        assemblyGroup.add(g2);
+        partGroups.p2 = g2;
+
+        const g3 = new THREE.Group();
+        const mat3 = makePartMaterial(0xfda4af);
+        const wing3Geo = createPlateWithHoles(leafW, leafH, leafThick, [
+          [holeOffsetX - (leafW / 2 + barrelR * 0.4), holeOffsetY],
+          [holeOffsetX - (leafW / 2 + barrelR * 0.4), -holeOffsetY]
+        ], screwR);
+        const wing3Mesh = new THREE.Mesh(wing3Geo, mat3);
+        wing3Mesh.position.set(leafW / 2 + barrelR * 0.4, 0, 0);
+        wing3Mesh.userData.partId = 3;
+        addEdges(wing3Mesh);
+        g3.add(wing3Mesh);
+        clickableMeshes.push(wing3Mesh);
+
+        const barrel3Geo = createHollowCylinderY(barrelR, pinR, upperBarrelH);
+        const barrel3Mesh = new THREE.Mesh(barrel3Geo, mat3);
+        barrel3Mesh.position.set(0, leafH / 2 - upperBarrelH / 2, 0);
+        barrel3Mesh.userData.partId = 3;
+        addEdges(barrel3Mesh, 30);
+        g3.add(barrel3Mesh);
+        clickableMeshes.push(barrel3Mesh);
+        assemblyGroup.add(g3);
+        partGroups.p3 = g3;
+
+        const g4 = new THREE.Group();
+        const mat4 = makePartMaterial(0xfacc15);
+        const pinStemH = leafH + 5 * sc;
+        const stemGeo = new THREE.CylinderGeometry(pinR * 0.96, pinR * 0.96, pinStemH, 36);
+        const stemMesh = new THREE.Mesh(stemGeo, mat4);
+        stemMesh.position.set(0, -2.5 * sc, 0);
+        stemMesh.userData.partId = 4;
+        addEdges(stemMesh, 30);
+        g4.add(stemMesh);
+        clickableMeshes.push(stemMesh);
+
+        const headGeo = new THREE.SphereGeometry(barrelR * 0.72, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+        const headMesh = new THREE.Mesh(headGeo, mat4);
+        headMesh.position.set(0, leafH / 2, 0);
+        headMesh.userData.partId = 4;
+        addEdges(headMesh, 35);
+        g4.add(headMesh);
+        clickableMeshes.push(headMesh);
+        assemblyGroup.add(g4);
+        partGroups.p4 = g4;
+
+        createCalloutLabel(g1, new THREE.Vector3(-leafW * 0.65, -8, leafThick / 2), new THREE.Vector3(-18, -10, 8), '1', '#67e8f9');
+        createCalloutLabel(g2, new THREE.Vector3(-barrelR, washerBaseY, 0), new THREE.Vector3(-26, 2, 10), '2', '#fca5a5');
+        createCalloutLabel(g3, new THREE.Vector3(leafW * 0.65, 6, leafThick / 2), new THREE.Vector3(18, 10, 8), '3', '#fda4af');
+        createCalloutLabel(g4, new THREE.Vector3(0, leafH / 2 + 4 * sc, 0), new THREE.Vector3(-22, 14, 8), '4', '#fde047');
+
+        const clPts = [new THREE.Vector3(0, -leafH / 2 - 12, 0), new THREE.Vector3(0, leafH / 2 + 16, 0)];
+        const clLine = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(clPts), centerLineMat);
+        clLine.computeLineDistances();
+        dimsGroup.add(clLine);
+
+        const halfW = totalW / 2;
+        const yBot = -leafH / 2;
+        const yTop = leafH / 2 + barrelR * 0.72;
+        add3DDim(new THREE.Vector3(-halfW, leafH / 2, 0), new THREE.Vector3(halfW, leafH / 2, 0), new THREE.Vector3(0, 14, 0), '100', new THREE.Vector3(0, 2.8, 0));
+        add3DDim(new THREE.Vector3(halfW, -leafH / 2 - 5 * sc, 0), new THREE.Vector3(halfW, yTop, 0), new THREE.Vector3(14, 0, 0), '68', new THREE.Vector3(3.2, 0, 0));
+        add3DDim(new THREE.Vector3(holeOffsetX, -holeOffsetY, leafThick / 2), new THREE.Vector3(holeOffsetX, holeOffsetY, leafThick / 2), new THREE.Vector3(24, 0, 2), '38', new THREE.Vector3(3.0, 0, 0));
+        add3DDim(new THREE.Vector3(-holeOffsetX, -holeOffsetY, leafThick / 2), new THREE.Vector3(holeOffsetX, -holeOffsetY, leafThick / 2), new THREE.Vector3(0, -18, 2), '60', new THREE.Vector3(0, 2.6, 0));
+        add3DDim(new THREE.Vector3(-pinR, yBot - 5 * sc, 0), new THREE.Vector3(pinR, yBot - 5 * sc, 0), new THREE.Vector3(0, -7, 0), 'Ø10', new THREE.Vector3(0, 2.6, 0));
+      }
+
+      function buildBracketProduct() {
+        clearSceneGroups();
+        const sc = 0.34;
+        const baseL = 360 * sc;
+        const baseW = 40 * sc;
+        const baseH = 26 * sc;
+        const totalH = 158 * sc;
+        const innerGap = 81 * sc;
+        const postCenterSpan = 270 * sc;
+        const postThick = (postCenterSpan - innerGap) / 2;
+        const postH = totalH - baseH;
+        const shaftCenterY = -totalH / 2 + baseH + postH * 0.72;
+        const shaftBigR = 15 * sc;
+        const shaftSmallR = 10.5 * sc;
+        const holeSpacingZ = 9.5 * sc;
+        const holeSpacingX = 148 * sc;
+        const screwR = 3.2 * sc;
+        const yBaseCenter = -totalH / 2 + baseH / 2;
+
+        const g1 = new THREE.Group();
+        const mat1 = makePartMaterial(0x6ee7b7);
+        const baseShape = new THREE.Shape();
+        baseShape.moveTo(-baseL / 2, -baseW / 2);
+        baseShape.lineTo(baseL / 2, -baseW / 2);
+        baseShape.lineTo(baseL / 2, baseW / 2);
+        baseShape.lineTo(-baseL / 2, baseW / 2);
+        baseShape.closePath();
+
+        [
+          [-holeSpacingX, -holeSpacingZ], [-holeSpacingX, holeSpacingZ],
+          [holeSpacingX, -holeSpacingZ], [holeSpacingX, holeSpacingZ]
+        ].forEach(([hx, hz]) => {
+          const h = new THREE.Path();
+          h.absarc(hx, hz, screwR, 0, Math.PI * 2, true);
+          baseShape.holes.push(h);
+        });
+
+        const baseGeo = new THREE.ExtrudeGeometry(baseShape, { depth: baseH, bevelEnabled: false, curveSegments: 24 });
+        baseGeo.rotateX(-Math.PI / 2);
+        baseGeo.translate(0, -baseH / 2, 0);
+        const baseMesh = new THREE.Mesh(baseGeo, mat1);
+        baseMesh.position.set(0, yBaseCenter, 0);
+        baseMesh.userData.partId = 1;
+        addEdges(baseMesh);
+        g1.add(baseMesh);
+        clickableMeshes.push(baseMesh);
+        assemblyGroup.add(g1);
+        partGroups.p1 = g1;
+
+        const g2 = new THREE.Group();
+        const mat2 = makePartMaterial(0xfda4af);
+
+        function buildSinglePost(sideSign) {
+          const postGroup = new THREE.Group();
+          const postCenterX = sideSign * (innerGap / 2 + postThick / 2);
+          const localHoleY = shaftCenterY - (-totalH / 2 + baseH);
+
+          const s = new THREE.Shape();
+          const footOut = postThick * 0.7;
+          const footH = 12 * sc;
+          const cham = 7 * sc;
+
+          if (sideSign < 0) {
+            s.moveTo(-postThick / 2 - footOut, 0);
+            s.lineTo(postThick / 2, 0);
+            s.lineTo(postThick / 2, postH - cham);
+            s.lineTo(postThick / 2 - cham, postH);
+            s.lineTo(-postThick / 2 + cham, postH);
+            s.lineTo(-postThick / 2, postH - cham);
+            s.lineTo(-postThick / 2, footH);
+            s.lineTo(-postThick / 2 - footOut, footH);
+            s.closePath();
+          } else {
+            s.moveTo(-postThick / 2, 0);
+            s.lineTo(postThick / 2 + footOut, 0);
+            s.lineTo(postThick / 2 + footOut, footH);
+            s.lineTo(postThick / 2, footH);
+            s.lineTo(postThick / 2, postH - cham);
+            s.lineTo(postThick / 2 - cham, postH);
+            s.lineTo(-postThick / 2 + cham, postH);
+            s.lineTo(-postThick / 2, postH - cham);
+            s.closePath();
+          }
+
+          const hole = new THREE.Path();
+          hole.absarc(0, localHoleY, shaftSmallR, 0, Math.PI * 2, true);
+          s.holes.push(hole);
+
+          const postDepth = baseW * 0.88;
+          const geo = new THREE.ExtrudeGeometry(s, { depth: postDepth, bevelEnabled: false, curveSegments: 32 });
+          geo.translate(0, 0, -postDepth / 2);
+          const mesh = new THREE.Mesh(geo, mat2);
+          mesh.position.set(postCenterX, -totalH / 2 + baseH, 0);
+          mesh.userData.partId = 2;
+          addEdges(mesh, 22);
+          postGroup.add(mesh);
+          clickableMeshes.push(mesh);
+          return postGroup;
+        }
+
+        g2.add(buildSinglePost(-1));
+        g2.add(buildSinglePost(1));
+        assemblyGroup.add(g2);
+        partGroups.p2 = g2;
+
+        const g3 = new THREE.Group();
+        const mat3 = makePartMaterial(0xfacc15);
+        const midShaftGeo = new THREE.CylinderGeometry(shaftBigR, shaftBigR, innerGap, 40);
+        midShaftGeo.rotateZ(Math.PI / 2);
+        const midShaftMesh = new THREE.Mesh(midShaftGeo, mat3);
+        midShaftMesh.position.set(0, shaftCenterY, 0);
+        midShaftMesh.userData.partId = 3;
+        addEdges(midShaftMesh, 30);
+        g3.add(midShaftMesh);
+        clickableMeshes.push(midShaftMesh);
+
+        const fullJournalLen = innerGap + postThick * 2 + 26 * sc;
+        const endShaftGeo = new THREE.CylinderGeometry(shaftSmallR * 0.97, shaftSmallR * 0.97, fullJournalLen, 40);
+        endShaftGeo.rotateZ(Math.PI / 2);
+        const endShaftMesh = new THREE.Mesh(endShaftGeo, mat3);
+        endShaftMesh.position.set(0, shaftCenterY, 0);
+        endShaftMesh.userData.partId = 3;
+        addEdges(endShaftMesh, 30);
+        g3.add(endShaftMesh);
+        clickableMeshes.push(endShaftMesh);
+        assemblyGroup.add(g3);
+        partGroups.p3 = g3;
+
+        createCalloutLabel(g1, new THREE.Vector3(baseL * 0.35, yBaseCenter, baseW / 2), new THREE.Vector3(12, -10, 10), '1', '#6ee7b7');
+        createCalloutLabel(g2, new THREE.Vector3(innerGap / 2 + postThick, -totalH / 2 + baseH + 14, 0), new THREE.Vector3(18, 8, 10), '2', '#fda4af');
+        createCalloutLabel(g3, new THREE.Vector3(0, shaftCenterY + shaftBigR, 0), new THREE.Vector3(16, 16, 8), '3', '#fde047');
+
+        const clPts = [new THREE.Vector3(-fullJournalLen / 2 - 12, shaftCenterY, 0), new THREE.Vector3(fullJournalLen / 2 + 12, shaftCenterY, 0)];
+        const clLine = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(clPts), centerLineMat);
+        clLine.computeLineDistances();
+        dimsGroup.add(clLine);
+
+        const yBot = -totalH / 2;
+        const yTop = totalH / 2;
+        add3DDim(new THREE.Vector3(-baseL / 2, yBot, baseW / 2), new THREE.Vector3(baseL / 2, yBot, baseW / 2), new THREE.Vector3(0, -14, 4), '360', new THREE.Vector3(0, 2.6, 0));
+        add3DDim(new THREE.Vector3(baseL / 2, yBot, 0), new THREE.Vector3(baseL / 2, yTop, 0), new THREE.Vector3(14, 0, 0), '158', new THREE.Vector3(3.2, 0, 0));
+        add3DDim(new THREE.Vector3(-innerGap / 2, yTop, 0), new THREE.Vector3(innerGap / 2, yTop, 0), new THREE.Vector3(0, 12, 0), '81', new THREE.Vector3(0, 2.6, 0));
+        add3DDim(new THREE.Vector3(-12, shaftCenterY - shaftBigR, 0), new THREE.Vector3(-12, shaftCenterY + shaftBigR, 0), new THREE.Vector3(0, 0, 12), 'Ø30', new THREE.Vector3(0, 2.6, 2));
+        add3DDim(new THREE.Vector3(-fullJournalLen / 2 + 3, shaftCenterY - shaftSmallR, 0), new THREE.Vector3(-fullJournalLen / 2 + 3, shaftCenterY + shaftSmallR, 0), new THREE.Vector3(-8, 0, 0), 'Ø21', new THREE.Vector3(-3.5, 0, 0));
+      }
+
+      buildHingeProduct();
+
+      // ==========================================
+      // 4. DISASSEMBLY / ASSEMBLY ANIMATION ENGINE
+      // ==========================================
+      let animMode = 'assembled';
+      let animProgress = 0;
+      let animSpeed = 1.0;
+
+      const stepStatus = document.getElementById('step-status');
+      const seqBtns = document.querySelectorAll('.seq-btn');
+
+      function setSeqMode(mode) {
+        animMode = mode;
+        seqBtns.forEach(b => b.classList.remove('btn-emerald-active', 'btn-warn-active', 'btn-active'));
+
+        if (mode === 'assembled') {
+          document.getElementById('btn-assembled').classList.add('btn-emerald-active');
+          animProgress = 0;
+          stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span><span>Trạng thái: Đã lắp hoàn chỉnh (Click vào chi tiết để xem Bảng kê)</span>`;
+        } else if (mode === 'disassemble') {
+          document.getElementById('btn-disassemble').classList.add('btn-warn-active');
+          if (animProgress >= 0.99) animProgress = 0;
+        } else if (mode === 'assemble') {
+          document.getElementById('btn-assemble').classList.add('btn-active');
+          if (animProgress <= 0.01) animProgress = 1;
+        }
+      }
+
+      document.getElementById('btn-assembled').addEventListener('click', () => setSeqMode('assembled'));
+      document.getElementById('btn-disassemble').addEventListener('click', () => setSeqMode('disassemble'));
+      document.getElementById('btn-assemble').addEventListener('click', () => setSeqMode('assemble'));
+
+      const speedSlider = document.getElementById('speed-slider');
+      const speedVal = document.getElementById('speed-val');
+      speedSlider.addEventListener('input', () => {
+        animSpeed = parseFloat(speedSlider.value);
+        speedVal.textContent = `${animSpeed.toFixed(1)}x`;
+      });
+
+      function easeInOut(t) {
+        return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+      }
+
+      function applyKinematics(p) {
+        if (currentProduct === 'hinge' && partGroups.p1) {
+          const t4 = easeInOut(Math.min(1, Math.max(0, p / 0.42)));
+          const t3 = easeInOut(Math.min(1, Math.max(0, (p - 0.42) / 0.34)));
+          const t2 = easeInOut(Math.min(1, Math.max(0, (p - 0.76) / 0.24)));
+
+          partGroups.p4.position.set(0, t4 * 58, 0);
+          partGroups.p3.position.set(t3 * 14, t3 * 22, 0);
+          partGroups.p2.position.set(0, t2 * 10, 0);
+          partGroups.p1.position.set(0, 0, 0);
+
+          if (animMode === 'disassemble') {
+            if (p < 0.42) stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping inline-block"></span><span>Bước 1 (THÁO): Rút Chốt (4) thẳng đứng lên trên...</span>`;
+            else if (p < 0.76) stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping inline-block"></span><span>Bước 2 (THÁO): Nhấc Bản lề phải (3) tách khỏi trục...</span>`;
+            else if (p < 0.99) stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping inline-block"></span><span>Bước 3 (THÁO): Nhấc Vòng đệm (2) khỏi Bản lề trái (1)...</span>`;
+            else stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block"></span><span>Hoàn tất THÁO theo trình tự (4 – 3 – 2 – 1) như Hình 4.7b SGK!</span>`;
+          } else if (animMode === 'assemble') {
+            if (p > 0.76) stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-sky-500 animate-ping inline-block"></span><span>Bước 1 (LẮP): Đặt Vòng đệm (2) lên ống trụ Bản lề trái (1)...</span>`;
+            else if (p > 0.42) stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-sky-500 animate-ping inline-block"></span><span>Bước 2 (LẮP): Hạ Bản lề phải (3) khớp đồng trục với (2) và (1)...</span>`;
+            else if (p > 0.01) stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-sky-500 animate-ping inline-block"></span><span>Bước 3 (LẮP): Cắm Chốt (4) từ trên xuống xuyên qua tâm...</span>`;
+            else stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span><span>Hoàn tất LẮP theo trình tự (1 – 2 – 3 – 4) chuẩn Bảng 4.1 SGK!</span>`;
+          }
+        } else if (currentProduct === 'bracket' && partGroups.p1) {
+          const t3 = easeInOut(Math.min(1, Math.max(0, p / 0.55)));
+          const t2 = easeInOut(Math.min(1, Math.max(0, (p - 0.55) / 0.45)));
+
+          partGroups.p3.position.set(t3 * 95, 0, 0);
+          partGroups.p2.position.set(0, t2 * 34, 0);
+          partGroups.p1.position.set(0, 0, 0);
+
+          if (animMode === 'disassemble') {
+            if (p < 0.55) stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping inline-block"></span><span>Bước 1 (THÁO): Rút Trục (3) theo phương ngang ra khỏi hai Giá đỡ...</span>`;
+            else if (p < 0.99) stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping inline-block"></span><span>Bước 2 (THÁO): Nhấc thẳng đứng hai Giá đỡ (2) tách khỏi Đế (1)...</span>`;
+            else stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block"></span><span>Hoàn tất THÁO Bộ giá đỡ (Trình tự: 3 – 2 – 1)!</span>`;
+          } else if (animMode === 'assemble') {
+            if (p > 0.55) stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-sky-500 animate-ping inline-block"></span><span>Bước 1 (LẮP): Hạ hai Giá đỡ (2) lắp khớp vào Đế (1)...</span>`;
+            else if (p > 0.01) stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-sky-500 animate-ping inline-block"></span><span>Bước 2 (LẮP): Luồn Trục (3) xuyên ngang qua lỗ hai Giá đỡ (2)...</span>`;
+            else stepStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span><span>Hoàn tất LẮP Bộ giá đỡ (Trình tự: 1 – 2 – 3)!</span>`;
+          }
+        }
+      }
+
+      // ==========================================
+      // 5. RAYCASTING (CLICK PART TO INSPECT BOM)
+      // ==========================================
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      let pointerDownPos = { x: 0, y: 0 };
+
+      const partInfoCard = document.getElementById('part-info-card');
+      document.getElementById('btn-close-part').addEventListener('click', () => {
+        partInfoCard.classList.add('hidden');
+        clearHighlight();
+      });
+
+      function clearHighlight() {
+        allMaterials.forEach(m => m.emissive.setHex(0x000000));
+      }
+
+      function showPartInfo(partId) {
+        const meta = PRODUCT_METADATA[currentProduct].parts[partId];
+        if (!meta) return;
+        clearHighlight();
+
+        clickableMeshes.forEach(m => {
+          if (m.userData.partId === partId) {
+            m.material.emissive.setHex(0x334155);
+          }
+        });
+
+        document.getElementById('part-color-dot').style.backgroundColor = meta.color;
+        document.getElementById('pi-stt').textContent = meta.stt;
+        document.getElementById('pi-name').textContent = meta.name;
+        document.getElementById('pi-qty').textContent = meta.qty;
+        document.getElementById('pi-mat').textContent = meta.mat;
+        document.getElementById('pi-desc').textContent = meta.desc;
+        partInfoCard.classList.remove('hidden');
+      }
+
+      mount.addEventListener('pointerdown', (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      mount.addEventListener('pointerup', (e) => {
+        const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (dist > 5) return;
+
+        const rect = mount.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(clickableMeshes, false);
+        if (intersects.length > 0) {
+          showPartInfo(intersects[0].object.userData.partId);
+        }
+      });
+
+      // ==========================================
+      // 6. UI BUTTON HANDLERS
+      // ==========================================
+      function smoothMoveCamera(pos, look) {
+        targetCamPos.copy(pos);
+        targetLookAt.copy(look);
+        camAnimating = true;
+      }
+
+      const prodBtns = document.querySelectorAll('.prod-btn');
+      prodBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          prodBtns.forEach(b => b.classList.remove('btn-active'));
+          btn.classList.add('btn-active');
+          currentProduct = btn.dataset.prod;
+          partInfoCard.classList.add('hidden');
+          setSeqMode('assembled');
+
+          if (currentProduct === 'hinge') {
+            buildHingeProduct();
+            document.getElementById('product-badge').textContent = 'Bộ bản lề (Hình 4.6 & 4.7)';
+            document.getElementById('lbl-disassemble').textContent = '⬆️ Mô phỏng trình tự THÁO (4-3-2-1)';
+            document.getElementById('lbl-assemble').textContent = '⬇️ Mô phỏng trình tự LẮP (1-2-3-4)';
+            smoothMoveCamera(new THREE.Vector3(-125, 95, 165), new THREE.Vector3(0, 5, 0));
+          } else {
+            buildBracketProduct();
+            document.getElementById('product-badge').textContent = 'Bộ giá đỡ (Hình 4.8)';
+            document.getElementById('lbl-disassemble').textContent = '⬆️ Mô phỏng trình tự THÁO (3-2-1)';
+            document.getElementById('lbl-assemble').textContent = '⬇️ Mô phỏng trình tự LẮP (1-2-3)';
+            smoothMoveCamera(new THREE.Vector3(-145, 105, 195), new THREE.Vector3(0, 0, 0));
+          }
+          applyToggles();
+        });
+      });
+
+      const viewBtns = document.querySelectorAll('.view-btn');
+      viewBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          viewBtns.forEach(b => b.classList.remove('btn-active'));
+          btn.classList.add('btn-active');
+          const v = btn.dataset.view;
+          const dist = currentProduct === 'hinge' ? 185 : 225;
+          if (v === 'iso') {
+            smoothMoveCamera(currentProduct === 'hinge' ? new THREE.Vector3(-125, 95, 165) : new THREE.Vector3(-145, 105, 195), new THREE.Vector3(0, 0, 0));
+          } else if (v === 'front') {
+            setTitleCollapsed(true);
+            smoothMoveCamera(new THREE.Vector3(0, 0, dist), new THREE.Vector3(0, 0, 0));
+          } else if (v === 'top') {
+            setTitleCollapsed(true);
+            smoothMoveCamera(new THREE.Vector3(0, dist, 0.1), new THREE.Vector3(0, 0, 0));
+          } else if (v === 'left') {
+            setTitleCollapsed(true);
+            smoothMoveCamera(new THREE.Vector3(-dist, 0, 0), new THREE.Vector3(0, 0, 0));
+          }
+        });
+      });
+
+      let showLabels = true;
+      let showDims = true;
+      let isXray = false;
+
+      function applyToggles() {
+        calloutSprites.forEach(s => s.visible = showLabels);
+        dimsGroup.visible = showDims;
+        allMaterials.forEach(m => {
+          m.opacity = isXray ? 0.42 : 1.0;
+          m.depthWrite = !isXray;
+        });
+      }
+
+      const btnLabels = document.getElementById('btn-labels');
+      btnLabels.addEventListener('click', () => {
+        showLabels = !showLabels;
+        applyToggles();
+        btnLabels.textContent = showLabels ? '🏷️ Nhãn số thứ tự chi tiết (1, 2, 3, 4): BẬT' : '🚫 Nhãn số thứ tự chi tiết: TẮT';
+        btnLabels.classList.toggle('opacity-60', !showLabels);
+      });
+
+      const btnDims = document.getElementById('btn-dims');
+      btnDims.addEventListener('click', () => {
+        showDims = !showDims;
+        applyToggles();
+        btnDims.textContent = showDims ? '📏 Kích thước: BẬT' : '🚫 Kích thước: TẮT';
+        btnDims.classList.toggle('opacity-60', !showDims);
+      });
+
+      const btnXray = document.getElementById('btn-xray');
+      btnXray.addEventListener('click', () => {
+        isXray = !isXray;
+        applyToggles();
+        btnXray.textContent = isXray ? '👁️ Xuyên thấu: BẬT' : '👁️ Xuyên thấu: TẮT';
+        btnXray.classList.toggle('btn-active', isXray);
+      });
+
+      const bomModal = document.getElementById('bom-modal');
+      document.getElementById('btn-open-bom').addEventListener('click', () => {
+        const meta = PRODUCT_METADATA[currentProduct];
+        document.getElementById('modal-title').textContent = meta.title;
+        document.getElementById('modal-content').innerHTML = meta.bomHtml;
+        bomModal.classList.remove('hidden');
+      });
+      document.getElementById('btn-close-modal').addEventListener('click', () => bomModal.classList.add('hidden'));
+      bomModal.addEventListener('click', (e) => { if (e.target === bomModal) bomModal.classList.add('hidden'); });
+
+      const btnFullscreen = document.getElementById('btn-fullscreen');
+      const fsText = document.getElementById('fs-text');
+      btnFullscreen.addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+        else document.exitFullscreen().catch(() => {});
+      });
+      document.addEventListener('fullscreenchange', () => {
+        fsText.textContent = document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = Math.max(1, mount.clientWidth) / Math.max(1, mount.clientHeight);
+        camera.updateProjectionMatrix();
+        renderer.setSize(mount.clientWidth, mount.clientHeight);
+      });
+
+      // ==========================================
+      // 7. MAIN ANIMATION LOOP
+      // ==========================================
+      let lastTime = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        if (animMode === 'disassemble' && animProgress < 1) {
+          animProgress = Math.min(1, animProgress + dt * 0.28 * animSpeed);
+        } else if (animMode === 'assemble' && animProgress > 0) {
+          animProgress = Math.max(0, animProgress - dt * 0.28 * animSpeed);
+        }
+        applyKinematics(animProgress);
+
+        if (camAnimating) {
+          camera.position.lerp(targetCamPos, 0.08);
+          controls.target.lerp(targetLookAt, 0.08);
+          if (camera.position.distanceTo(targetCamPos) < 0.6 && controls.target.distanceTo(targetLookAt) < 0.6) {
+            camAnimating = false;
+          }
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      animate(performance.now());
+    });
+  </script>
+</body>
+</html>
